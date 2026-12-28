@@ -38,10 +38,15 @@ def _get_dir(model_name: str) -> str:
     )
 
 
-def download_mojo_ckpt() -> tuple[hk.Params, MOJOConfig]:
+def download_mojo_ckpt(
+    extended_pretraining: bool = False,
+) -> tuple[hk.Params, MOJOConfig]:
     """
     Download MOJO checkpoint from Hugging Face.
 
+    Args:
+        extended_pretraining: if True, download MOJO-Extended-Pretraining, whose
+            pretraining also included samples with only one of the two modalities.
 
     Returns:
         Model parameters.
@@ -51,20 +56,23 @@ def download_mojo_ckpt() -> tuple[hk.Params, MOJOConfig]:
     save_dir = os.path.join(_get_dir("mojo"), "mojo")
 
     repo_id = "InstaDeepAI/MOJO"
+    params_dir = (
+        "extended_pretraining/jax_params" if extended_pretraining else "jax_params"
+    )
 
     # Download parameters
     print("Downloading model's weights...")
     params = joblib.load(
         hf_hub_download(
             repo_id=repo_id,
-            filename="jax_params/params.joblib",
+            filename=f"{params_dir}/params.joblib",
             cache_dir=save_dir,
         )
     )
 
     config_path = hf_hub_download(
         repo_id=repo_id,
-        filename="jax_params/config.json",
+        filename=f"{params_dir}/config.json",
     )
     with open(config_path, "r") as f:
         config_dict = json.load(f)
@@ -77,6 +85,7 @@ def get_mojo_pretrained_model(
     compute_dtype: jnp.dtype = jnp.float32,
     param_dtype: jnp.dtype = jnp.float32,
     output_dtype: jnp.dtype = jnp.float32,
+    extended_pretraining: bool = False,
 ) -> tuple[hk.Params, Callable, dict[str, BinnedOmicTokenizer], MOJOConfig]:
     """
     Create a Haiku MOJO model.
@@ -93,6 +102,8 @@ def get_mojo_pretrained_model(
             numerical stability.
         output_dtype: the output type of the model. it determines the float precision
             of the gradient when training the model.
+        extended_pretraining: if True, use MOJO-Extended-Pretraining, the model to
+            use for samples with only bulk RNA-seq or only DNA methylation.
 
     Returns:
         Model parameters.
@@ -101,7 +112,7 @@ def get_mojo_pretrained_model(
         Model config (hyperparameters).
 
     """
-    parameters, config = download_mojo_ckpt()
+    parameters, config = download_mojo_ckpt(extended_pretraining=extended_pretraining)
     tokenizers = {
         omic: BinnedOmicTokenizer(
             n_expressions_bins=config.n_expressions_bins[omic],

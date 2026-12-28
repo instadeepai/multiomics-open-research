@@ -131,6 +131,26 @@ outs = forward_fn.apply(parameters, random_key, tokens_ids)
 mean_embedding = outs["after_transformer_embedding"].mean(axis=1)
 ```
 
+For samples with only bulk RNA-seq or only DNA methylation, use MOJO-Extended-Pretraining, whose pretraining also included samples with only one of the two modalities, the missing one being represented as a sequence of `<mask>` tokens.
+The tokenizer produces these tokens when a sample is `None`. For instance, with bulk RNA-seq only:
+
+```python
+# Get pretrained MOJO-Extended-Pretraining model
+parameters, forward_fn, tokenizers, config = get_mojo_pretrained_model(extended_pretraining=True)
+forward_fn = hk.transform(forward_fn)
+
+# Tokenize bulk RNASeq data, methylation is missing
+rnaseq_array = preprocess_omic(pd.read_csv("data/mojo/tcga_rnaseq_sample.csv"), config, "rnaseq")
+tokens_ids = {
+    "rnaseq": jnp.asarray(tokenizers["rnaseq"].batch_tokenize(rnaseq_array, pad_to_fixed_length=True), dtype=jnp.int32),
+    "methylation": jnp.asarray(tokenizers["methylation"].batch_tokenize([None] * len(rnaseq_array), pad_to_fixed_length=True), dtype=jnp.int32),
+}
+
+# Inference
+outs = forward_fn.apply(parameters, random_key, tokens_ids)
+rnaseq_only_mean_embedding = outs["after_transformer_embedding"].mean(axis=1)
+```
+
 # 3. CellScribe
 
 * 📜 **[Read the Paper (bioRxiv 2026)](https://www.biorxiv.org/content/10.64898/2026.10.07.757352)**
