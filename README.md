@@ -132,7 +132,6 @@ mean_embedding = outs["after_transformer_embedding"].mean(axis=1)
 ```
 
 For samples with only bulk RNA-seq or only DNA methylation, use MOJO-Extended-Pretraining, whose pretraining also included samples with only one of the two modalities, the missing one being represented as a sequence of `<mask>` tokens.
-It can also be used when both modalities are available, in the same way as MOJO.
 The tokenizer produces these tokens when a sample is `None`. For instance, with bulk RNA-seq only:
 
 ```python
@@ -151,6 +150,8 @@ tokens_ids = {
 outs = forward_fn.apply(parameters, random_key, tokens_ids)
 rnaseq_only_mean_embedding = outs["after_transformer_embedding"].mean(axis=1)
 ```
+
+MOJO-Extended-Pretraining can also be used when both modalities are available, in the same way as MOJO.
 
 # 3. CellScribe
 
